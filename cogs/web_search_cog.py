@@ -17,6 +17,7 @@ from models.openai_model import Models
 from services.environment_service import EnvService
 from services.access_service import has_any_role
 from services.parallel_search_service import ParallelSearchService
+from services.tapline_search_service import TaplineSearchService
 from services.responses_service import (
     ResponsesError,
     ResponsesService,
@@ -39,11 +40,15 @@ async def web_models(ctx):
 
 
 class WebSearchCog(discord.Cog):
-    def __init__(self, bot, usage_service=None, responses_service=None, parallel_service=None):
+    def __init__(
+        self, bot, usage_service=None, responses_service=None, parallel_service=None,
+        tapline_service=None,
+    ):
         self.bot = bot
         self.usage_service = usage_service
         self.responses_service = responses_service or ResponsesService()
         self.parallel_service = parallel_service or ParallelSearchService()
+        self.tapline_service = tapline_service or TaplineSearchService()
         self.search_roles = EnvService.get_search_roles()
 
     @discord.slash_command(
@@ -64,7 +69,9 @@ class WebSearchCog(discord.Cog):
     @discord.option(
         "provider", str,
         description="Parallel source excerpts (free) or an OpenAI answer (paid)",
-        choices=["parallel", "openai"], default=None,
+        choices=["parallel", "openai"]
+        + (["tapline"] if EnvService.get_tapline_api_key() else []),
+        default=None,
     )
     async def web(
         self, ctx: discord.ApplicationContext, question: str, model: str = None,
@@ -85,19 +92,24 @@ class WebSearchCog(discord.Cog):
             return await refuse(str(exc))
         if configured_provider == "disabled":
             return await refuse("Web search is disabled on this bot.")
-        if provider not in {None, "parallel", "openai"}:
+        if provider not in {None, "parallel", "openai", "tapline"}:
             return await refuse("Choose Parallel or OpenAI for web search.")
         if provider == "parallel" and model is not None:
             return await refuse(
                 "The model option applies to OpenAI answers."
                 " Omit it for Parallel source excerpts."
             )
+        if provider == "tapline" and model is not None:
+            return await refuse(
+                "The model option applies to OpenAI answers."
+                " Omit it for Tapline source excerpts."
+            )
         # An explicit model continues to mean an OpenAI request. Auto preserves
         # applicable existing credentials and configured model choices.
         selected = provider or ("openai" if model is not None else configured_provider)
         api_key = None
         personal_keys = EnvService.get_user_input_api_keys()
-        if selected != "parallel" and personal_keys:
+        if selected in {"auto", "openai"} and personal_keys:
             database = EnvService.get_api_db()
             try:
                 api_key = database.get(ctx.user.id)
@@ -117,6 +129,8 @@ class WebSearchCog(discord.Cog):
                 return await refuse(
                     "Run `/setup` to configure your OpenAI API key before using web search."
                 )
+        if selected == "tapline" and not EnvService.get_tapline_api_key():
+            return await refuse("Set TAPLINE_API_KEY to use Tapline web search.")
         await ctx.defer()
         try:
             if selected == "parallel":
@@ -125,6 +139,8 @@ class WebSearchCog(discord.Cog):
                 result = await self.parallel_service.search(
                     question, session_id=uuid.uuid4().hex
                 )
+            elif selected == "tapline":
+                result = await self.tapline_service.search(question)
             else:
                 result = await self.responses_service.search(
                     question, model=model, api_key=api_key

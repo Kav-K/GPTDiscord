@@ -499,9 +499,15 @@ class EnvService:
     @staticmethod
     def get_web_search_provider():
         provider = os.getenv("WEB_SEARCH_PROVIDER", "auto").strip().lower()
-        if provider not in {"auto", "parallel", "openai", "disabled"}:
-            raise ValueError("WEB_SEARCH_PROVIDER must be auto, parallel, openai, or disabled.")
+        if provider not in {"auto", "parallel", "openai", "tapline", "disabled"}:
+            raise ValueError(
+                "WEB_SEARCH_PROVIDER must be auto, parallel, openai, tapline, or disabled."
+            )
         return provider
+
+    @staticmethod
+    def get_tapline_api_key():
+        return os.getenv("TAPLINE_API_KEY")
 
     @staticmethod
     def get_openai_model():
