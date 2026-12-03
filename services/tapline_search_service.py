@@ -13,6 +13,7 @@ from services.responses_service import (
 SEARCH_URL = "https://api.tapline.sh/v1/brave-search/search"
 USER_AGENT = "GPTDiscord-web-search/13.2.6"
 MAX_QUESTION_LENGTH = 400
+MAX_RESULTS = 20
 
 
 def _search_response(data):
@@ -36,7 +37,7 @@ def _search_response(data):
             f"**Source {len(citations)}**\n"
             + discord.utils.escape_markdown(text or "No excerpt available.")
         )
-        if len(citations) == 5:
+        if len(citations) == MAX_RESULTS:
             break
     return SearchResponse(
         text=("Web source excerpts from Tapline (Brave results):\n\n" + "\n\n".join(excerpts))

@@ -127,6 +127,38 @@ async def test_keyed_lookup_sends_key_and_delivers_safe_source_excerpts(
     assert all(call.kwargs["allowed_mentions"].everyone is False for call in ctx.respond.call_args_list)
 
 
+async def test_lookup_returns_up_to_twenty_sources_inline(command, monkeypatch):
+    cog, ctx = command
+
+    class ManyResults:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        def get(self, url, **options):
+            return self
+
+        status = 200
+
+        async def json(self, content_type=None):
+            return {"results": [
+                {"title": f"Result {n}", "url": f"https://example.org/{n}",
+                 "description": "d" * 160}
+                for n in range(25)
+            ]}
+
+    monkeypatch.setattr(aiohttp, "ClientSession", lambda **options: ManyResults())
+    monkeypatch.setattr(EnvService, "get_http_proxy", lambda url: None)
+    result = await cog.tapline_service.search("question")
+    assert len(result.citations) == 20
+    assert result.citations[-1].url == "https://example.org/19"
+    await cog.web.callback(cog, ctx, "question", provider="tapline")
+    assert all("file" not in call.kwargs for call in ctx.respond.call_args_list)
+    assert len(ctx.respond.call_args_list) <= 6
+
+
 async def test_missing_key_refuses_explicit_tapline_without_request(command, tapline_server, monkeypatch):
     cog, ctx = command
     monkeypatch.delenv("TAPLINE_API_KEY")

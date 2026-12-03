@@ -89,7 +89,7 @@ excerpts and clickable links from [Parallel Search MCP](https://docs.parallel.ai
 Search uses Fast mode without a Parallel account, API key, or model request.
 These are source excerpts, not a synthesized answer. Free service limits can apply.
 
-Set `TAPLINE_API_KEY` to add `provider:tapline`, which returns up to five titled
+Set `TAPLINE_API_KEY` to add `provider:tapline`, which returns up to 20 titled
 web results with descriptions and links (Brave results) from
 [Tapline](https://tapline.sh) with the bot's key. The option is not registered
 without the key, and automatic selection never chooses Tapline. Each call spends
