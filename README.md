@@ -89,6 +89,13 @@ excerpts and clickable links from [Parallel Search MCP](https://docs.parallel.ai
 Search uses Fast mode without a Parallel account, API key, or model request.
 These are source excerpts, not a synthesized answer. Free service limits can apply.
 
+Set `TAPLINE_API_KEY` to add `provider:tapline`, which returns up to 20 titled
+web results with descriptions and links (Brave results) from
+[Tapline](https://tapline.sh) with the bot's key. The option is not registered
+without the key, and automatic selection never chooses Tapline. Each call spends
+credits. The endpoint reference lists the cost of each call. The balance check
+(`/v1/account/credits`) is free. Questions are limited to 400 characters.
+
 With no provider option, automatic selection retains OpenAI when an applicable
 host key (`OPENAI_API_KEY` or `OPENAI_TOKEN`), saved personal key, or
 `OPENAI_MODEL` is configured. Otherwise it uses Parallel. Personal-key mode
@@ -96,9 +103,9 @@ never borrows the host key. An explicit `model` selects OpenAI; omit it for
 Parallel. OpenAI answers require a key with Responses/web-search access and incur
 model and hosted-search charges. A failed provider request does not switch providers.
 
-Set `WEB_SEARCH_PROVIDER=parallel` or `openai` to choose the bot's default;
+Set `WEB_SEARCH_PROVIDER=parallel`, `openai`, or `tapline` to choose the bot's default;
 the command's provider/model options override that selection. The default setting
-is `auto`. Set `WEB_SEARCH_PROVIDER=disabled` to block both providers, including
+is `auto`. Set `WEB_SEARCH_PROVIDER=disabled` to block every provider, including
 explicit command selections. Existing `SEARCH_ROLES` and bot-access restrictions
 apply to either provider. Parallel is included in the base install; `/internet`
 conversations continue to use their existing OpenAI or Google provider.
