@@ -582,6 +582,37 @@ async def test_plain_dict_saved_state_can_start_and_answer_a_new_conversation(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("old_model", ["gpt-5-mini", "gpt-4-vision-preview"])
+async def test_saved_thread_does_not_keep_retiring_configured_model(
+    conversation, monkeypatch, tmp_path, old_model
+):
+    from models.openai_model import Models
+
+    flow = conversation
+    directory = tmp_path / "pickles"
+    directory.mkdir()
+    saved = {
+        "full_conversation_history": {},
+        "conversation_threads": {PARENT: SimpleNamespace(model=old_model)},
+        "conversation_thread_owners": {},
+        "instructions": {},
+    }
+    for name, value in saved.items():
+        (directory / (name + ".pickle")).write_bytes(pickle.dumps(value))
+    monkeypatch.setenv("OPENAI_MODEL", old_model)
+
+    async def stop_after_restoring(_):
+        raise asyncio.CancelledError()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(asyncio, "sleep", stop_after_restoring)
+        with pytest.raises(asyncio.CancelledError):
+            await flow.cog.on_ready()
+
+    assert flow.cog.conversation_threads[PARENT].model == flow.model.model == Models.GPT_6_LUNA
+
+
+@pytest.mark.asyncio
 async def test_message_edits_keep_the_personal_api_key_instead_of_billing_the_host(
     conversation, monkeypatch
 ):

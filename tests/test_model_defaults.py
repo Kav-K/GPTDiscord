@@ -6,6 +6,8 @@ import pytest
 
 from models import openai_model
 from models.openai_model import Model, Models
+from services.environment_service import EnvService
+from utils.model_validation import RETIRED_TEXT_MODELS, RETIRING_TEXT_MODELS
 
 
 @pytest.fixture
@@ -73,6 +75,37 @@ def test_retired_saved_model_returns_to_following_defaults(settings, monkeypatch
 
     monkeypatch.setenv("OPENAI_MODEL", Models.GPT_5_4)
     assert new_model().model == Models.GPT_5_4
+
+
+@pytest.mark.parametrize("selected", sorted(RETIRED_TEXT_MODELS | RETIRING_TEXT_MODELS))
+@pytest.mark.parametrize("saved", [False, True])
+def test_retiring_and_retired_models_cannot_remain_configured_defaults(
+    settings, monkeypatch, selected, saved
+):
+    monkeypatch.setenv("OPENAI_MODEL", selected)
+    if saved:
+        settings["model"] = selected
+
+    instance = new_model()
+
+    assert EnvService.get_openai_model() is None
+    assert instance.model == Models.DEFAULT
+    assert "model" not in settings
+    instance.low_usage_mode = True
+    instance.low_usage_mode = False
+    assert instance.model == Models.DEFAULT
+    assert "model" not in settings
+
+
+@pytest.mark.parametrize("selected", ["custom-deployment", "ft:gpt-6.1-sol:org:custom"])
+def test_valid_configured_overrides_remain_sticky(settings, monkeypatch, selected):
+    monkeypatch.setenv("OPENAI_MODEL", selected)
+    instance = new_model()
+    instance.model = selected
+
+    assert EnvService.get_openai_model() == selected
+    assert new_model().model == selected
+    assert settings["model"] == selected
 
 
 def test_explicit_custom_model_is_valid_only_for_its_configured_deployment(
