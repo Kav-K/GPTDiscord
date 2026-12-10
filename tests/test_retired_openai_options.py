@@ -41,13 +41,12 @@ async def test_retired_conversation_model_fails_before_chat_request(model, fake_
 
 
 @pytest.mark.asyncio
-async def test_retired_configured_default_fails_before_key_validation(model, fake_api, monkeypatch):
+async def test_retired_configured_default_uses_supported_models(model, fake_api, monkeypatch):
     monkeypatch.setenv("OPENAI_MODEL", "gpt-4-vision-preview")
-    with pytest.raises(ValueError, match="retired"):
-        await Model.send_test_request("offline-user-key")
-    with pytest.raises(ValueError, match="retired"):
-        Model(model.usage_service)
-    assert fake_api.calls == []
+    fake_api.queued.append((completion(), 200))
+    await Model.send_test_request("offline-user-key")
+    assert fake_api.calls[0][1]["json"]["model"] == Models.LOW_USAGE_MODEL
+    assert Model(model.usage_service).model == Models.DEFAULT
 
 
 @pytest.mark.asyncio

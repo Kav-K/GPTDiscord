@@ -62,7 +62,10 @@ def test_missing_extra_has_actionable_error():
 
 @pytest.mark.parametrize("enable_code", [False, True])
 @pytest.mark.parametrize("personal_keys", [False, True])
-def test_core_bot_assembles_without_optional_packages_or_network(tmp_path, enable_code, personal_keys):
+@pytest.mark.parametrize("old_model", [None, "gpt-5-mini", "gpt-4-vision-preview"])
+def test_core_bot_assembles_without_optional_packages_or_network(
+    tmp_path, enable_code, personal_keys, old_model
+):
     root = Path(__file__).resolve().parents[1]
     env = {
         **os.environ,
@@ -76,6 +79,15 @@ def test_core_bot_assembles_without_optional_packages_or_network(tmp_path, enabl
         "USER_INPUT_API_KEYS": str(personal_keys).lower(),
         "HEALTH_SERVICE_ENABLED": "false",
     }
+    env.pop("OPENAI_MODEL", None)
+    if old_model is not None:
+        from sqlitedict import SqliteDict
+
+        env["OPENAI_MODEL"] = old_model
+        with SqliteDict(
+            str(tmp_path / "main_db.sqlite"), tablename="settings", autocommit=True
+        ) as settings:
+            settings["model"] = old_model
     for key in (
         "PINECONE_TOKEN",
         "E2B_API_KEY",
@@ -120,6 +132,10 @@ async def fake_start(self, token, *args, **kwargs):
     assert token == "test-discord-token"
     assert self.auto_sync_commands is False
     assert self.get_cog("GPT3ComCon") is not None
+    if os.environ.get("OPENAI_MODEL"):
+        from models.openai_model import Models, SETTINGS_DB
+        assert self.get_cog("GPT3ComCon").model.model == Models.DEFAULT
+        assert "model" not in SETTINGS_DB
     assert self.get_cog("WebSearchCog") is not None
     assert self.get_cog("IndexService") is None
     assert self.get_cog("SearchService") is None

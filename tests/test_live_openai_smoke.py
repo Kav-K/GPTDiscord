@@ -2,6 +2,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import get_type_hints
 from unittest.mock import AsyncMock
 
 import pytest
@@ -220,5 +221,7 @@ async def test_imported_bot_is_rejected_before_storage_or_environment_changes(
 def test_sdk_timeout_has_specific_safe_category():
     from openai import APITimeoutError
 
-    error = APITimeoutError(request=SimpleNamespace())
+    # The supported SDK versions use different HTTP request classes.
+    request_type = get_type_hints(APITimeoutError.__init__)["request"]
+    error = APITimeoutError(request=request_type("GET", "https://example.invalid"))
     assert smoke.failure_shape(error) == {"category": "timeout"}
