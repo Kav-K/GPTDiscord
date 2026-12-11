@@ -568,12 +568,49 @@ class EnvService:
         except Exception:
             return None
 
+    GOOGLE_SEARCH_DEFAULT_URL = "https://www.googleapis.com/customsearch/v1"
+
     @staticmethod
     def get_google_search_base_url():
-        return (
-            os.getenv("GOOGLE_SEARCH_BASE_URL")
-            or "https://www.googleapis.com/customsearch/v1"
-        ).rstrip("/")
+        url = os.getenv("GOOGLE_SEARCH_BASE_URL")
+        if not url or not url.strip():
+            return EnvService.GOOGLE_SEARCH_DEFAULT_URL
+        error = (
+            "GOOGLE_SEARCH_BASE_URL must be an absolute HTTPS URL without "
+            "credentials, query parameters, or a fragment."
+        )
+        if url != url.strip() or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+            raise ValueError(error)
+        if "\\" in url or "?" in url or "#" in url:
+            raise ValueError(error)
+        try:
+            parsed = urlsplit(url)
+            if (
+                parsed.scheme != "https"
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+            ):
+                raise ValueError(error)
+            parsed.port  # Reject malformed or out-of-range ports.
+        except ValueError as exc:
+            raise ValueError(error) from exc
+        return url.rstrip("/")
+
+    @staticmethod
+    def get_google_search_request_config():
+        url = EnvService.get_google_search_base_url()
+        key = (
+            EnvService.get_google_search_api_key()
+            if url == EnvService.GOOGLE_SEARCH_DEFAULT_URL
+            else os.getenv("GOOGLE_SEARCH_CUSTOM_API_KEY")
+        )
+        return url, key
+
+    @staticmethod
+    def google_search_available():
+        _, key = EnvService.get_google_search_request_config()
+        return bool(key and EnvService.get_google_search_engine_id())
 
     @staticmethod
     def get_pinecone_region():

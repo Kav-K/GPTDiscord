@@ -95,6 +95,27 @@ async def test_google_registration_keeps_openai_chat_and_its_bound_handler(
 
 
 @pytest.mark.asyncio
+async def test_custom_search_registers_without_google_chat_key(commands_module, monkeypatch):
+    import discord
+    from pycord.multicog import Bot
+
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
+    monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "offline-custom-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+    monkeypatch.delenv("GOOGLE_SEARCH_API_KEY", raising=False)
+    bot = Bot(intents=discord.Intents.none())
+    try:
+        bot.add_cog(commands_module.Commands(*([None] * 11), search_cog=object()))
+        group = next(command for command in bot.pending_application_commands if command.name == "internet")
+        assert {command.name for command in group.subcommands} == {"chat", "search"}
+        chat = next(command for command in group.subcommands if command.name == "chat")
+        provider = next(option for option in chat.options if option.name == "provider")
+        assert {choice.value for choice in provider.choices} == {"openai"}
+    finally:
+        await bot.close()
+
+
+@pytest.mark.asyncio
 async def test_availability_is_isolated_across_enabled_and_disabled_instances(
     commands_module, monkeypatch,
 ):

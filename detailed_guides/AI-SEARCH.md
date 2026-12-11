@@ -1,5 +1,6 @@
 # AI-Assisted Google Search  
-This bot supports searching google for answers to your questions with assistance from GPT! To get started, you need to get a Google Custom Search API key, and a Google Custom Search Engine ID. You can then define these as follows in your `.env` file:  
+`/internet search` uses Google's Custom Search JSON API by default. `/internet chat provider:google` and `/code` also use Google. To set up Google search, add a Google API key and Programmable Search Engine ID to your `.env` file:
+
 ```env  
 GOOGLE_SEARCH_API_KEY="...."  
 GOOGLE_SEARCH_ENGINE_ID="...."  
@@ -9,7 +10,9 @@ You first need to create a programmable search engine and get the search engine 
   
 Then you can get the API key, click the "Get a key" button [on this page](https://developers.google.com/custom-search/v1/introduction).  
 
-To send these requests to another endpoint that takes the same Custom Search JSON API parameters, set `GOOGLE_SEARCH_BASE_URL` to its full URL. It defaults to `https://www.googleapis.com/customsearch/v1`.
+Google says its [Custom Search JSON API will end January 1, 2027](https://developers.google.com/custom-search/v1/overview). It does not identify a drop-in replacement.
+
+To use a compatible endpoint for **`/internet search` only**, the bot administrator can set `GOOGLE_SEARCH_BASE_URL` to a trusted HTTPS URL and `GOOGLE_SEARCH_CUSTOM_API_KEY` to a dedicated credential for that endpoint. The host receives that key, the engine ID (`cx`), and the user's query (`q`); its returned links may be fetched by the bot. Search endpoint redirects are refused. Do not reuse your Google API key for a custom host. If the URL is unset or empty, `/internet search` uses `https://www.googleapis.com/customsearch/v1` and `GOOGLE_SEARCH_API_KEY`. `/internet chat provider:google` and `/code` continue to use Google and `GOOGLE_SEARCH_API_KEY` regardless of this setting.
 
 You can limit the max price that is charged for a single search request by setting `MAX_SEARCH_PRICE` in your `.env` file.
 

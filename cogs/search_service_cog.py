@@ -514,10 +514,7 @@ class SearchService(discord.Cog, name="SearchService"):
             if await Moderation.simple_moderate_and_respond(query, ctx):
                 return
 
-        if (
-            not EnvService.get_google_search_api_key()
-            or not EnvService.get_google_search_engine_id()
-        ):
+        if not EnvService.google_search_available():
             await ctx.respond(
                 embed=EmbedStatics.get_search_failure_embed(
                     str("The search service is not enabled on this server.")

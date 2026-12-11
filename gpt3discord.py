@@ -184,7 +184,7 @@ async def main():
 
     SearchService = load_optional_service(
         "cogs.search_service_cog", "SearchService", "search",
-        required=bool(EnvService.get_google_search_api_key() and EnvService.get_google_search_engine_id()),
+        required=EnvService.google_search_available(),
     )
     if SearchService is not None:
         bot.add_cog(
