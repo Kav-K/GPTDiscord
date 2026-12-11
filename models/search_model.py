@@ -40,7 +40,6 @@ class Search:
     def __init__(self, gpt_model, usage_service):
         self.model = gpt_model
         self.usage_service = usage_service
-        self.google_search_api_key = EnvService.get_google_search_api_key()
         self.google_search_engine_id = EnvService.get_google_search_engine_id()
         self.loop = asyncio.get_running_loop()
         self.qaprompt = QuestionAnswerPrompt(
@@ -153,7 +152,10 @@ class Search:
         return await read_pdf_documents(url)
 
     async def get_links(self, query, search_scope=2):
-        """Search Google with properly encoded query parameters."""
+        """Search the configured Custom Search JSON compatible endpoint."""
+        url, api_key = EnvService.get_google_search_request_config()
+        if not api_key or not self.google_search_engine_id:
+            raise SearchError("Search needs an API key and GOOGLE_SEARCH_ENGINE_ID.")
         async with aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=30)
         ) as session:
@@ -162,17 +164,18 @@ class Search:
             # search permits up to sixteen source pages.
             for start in range(1, min(max(search_scope, 1), 16) + 1, 10):
                 async with session.get(
-                    "https://www.googleapis.com/customsearch/v1",
+                    url,
                     params={
-                        "key": self.google_search_api_key,
+                        "key": api_key,
                         "cx": self.google_search_engine_id,
                         "q": query,
                         "start": start,
                     },
-                    proxy=EnvService.get_http_proxy("https://www.googleapis.com/customsearch/v1"),
+                    proxy=EnvService.get_http_proxy(url),
+                    allow_redirects=False,
                 ) as response:
                     if response.status != 200:
-                        raise SearchError(f"Google Search returned HTTP {response.status}.")
+                        raise SearchError(f"Search endpoint returned HTTP {response.status}.")
                     data = await response.json()
                 links.extend(item["link"] for item in data.get("items", []))
                 if not data.get("queries", {}).get("nextPage"):

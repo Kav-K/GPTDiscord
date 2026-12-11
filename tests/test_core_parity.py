@@ -159,13 +159,86 @@ async def test_google_search_fetches_second_page_for_sixteen_sources(search, mon
 
     monkeypatch.setattr(module.aiohttp, "ClientSession", Session)
     monkeypatch.setattr(module.EnvService, "get_http_proxy", lambda url: "http://proxy.invalid")
+    monkeypatch.delenv("GOOGLE_SEARCH_BASE_URL", raising=False)
+    monkeypatch.setenv("GOOGLE_SEARCH_API_KEY", "offline-google-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
     model = module.Search(None, None)
     selected, fallback = await model.get_links("a&b?", 16)
 
     assert len(selected) == 16 and len(fallback) == 20
     assert [call[1]["params"]["start"] for call in calls] == [1, 11]
     assert all(call[1]["params"]["q"] == "a&b?" for call in calls)
+    assert all(call[1]["params"]["key"] == "offline-google-key" for call in calls)
+    assert all(call[1]["allow_redirects"] is False for call in calls)
     assert all(call[1]["proxy"] == "http://proxy.invalid" for call in calls)
+    assert all(call[0] == "https://www.googleapis.com/customsearch/v1" for call in calls)
+
+
+@pytest.mark.asyncio
+async def test_google_search_uses_configured_base_url(search, monkeypatch):
+    module = importlib.import_module("models.search_model")
+    calls = []
+    proxied = []
+
+    class Response:
+        status = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def json(self):
+            return {"items": [{"link": "https://example.invalid/1"}]}
+
+    class Session:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        def get(self, url, **kwargs):
+            calls.append((url, kwargs))
+            return Response()
+
+    monkeypatch.setattr(module.aiohttp, "ClientSession", Session)
+    monkeypatch.setattr(module.EnvService, "get_http_proxy", lambda url: proxied.append(url))
+    monkeypatch.delenv("GOOGLE_SEARCH_BASE_URL", raising=False)
+    monkeypatch.setenv("GOOGLE_SEARCH_API_KEY", "original-google-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "dedicated-endpoint-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+    model = module.Search(None, None)
+    # A later URL change must not reuse a Google key cached at construction.
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/customsearch/v1/")
+    selected, _ = await model.get_links("query", 2)
+
+    assert selected == ["https://example.invalid/1"]
+    assert [call[0] for call in calls] == ["https://search.example.test/customsearch/v1/"]
+    assert calls[0][1]["params"] == {
+        "key": "dedicated-endpoint-key", "cx": "offline-engine", "q": "query", "start": 1,
+    }
+    assert calls[0][1]["allow_redirects"] is False
+    assert proxied == ["https://search.example.test/customsearch/v1/"]
+
+
+@pytest.mark.asyncio
+async def test_custom_search_without_dedicated_key_stops_before_request(search, monkeypatch):
+    module = importlib.import_module("models.search_model")
+    session = Mock(side_effect=AssertionError("HTTP session must not be created"))
+    monkeypatch.setattr(module.aiohttp, "ClientSession", session)
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
+    monkeypatch.setenv("GOOGLE_SEARCH_API_KEY", "original-google-key")
+    monkeypatch.delenv("GOOGLE_SEARCH_CUSTOM_API_KEY", raising=False)
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+
+    with pytest.raises(module.SearchError, match="API key"):
+        await module.Search(None, None).get_links("query")
+    session.assert_not_called()
 
 
 def test_search_index_names_are_single_safe_path_components(search, monkeypatch, tmp_path):
@@ -483,6 +556,22 @@ async def test_internet_search_citations_preserve_modern_tlds_and_deduplicate(se
     assert full.count(f"<{source}>") == 1
     assert "<https://example.photography/news>" in full
     factory.call_args.kwargs["custom_view"].stop()
+
+
+@pytest.mark.asyncio
+async def test_internet_search_handler_accepts_custom_credential_without_google_key(search, monkeypatch):
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
+    monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "offline-custom-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+    monkeypatch.delenv("GOOGLE_SEARCH_API_KEY", raising=False)
+    cog = search.SearchService(None, None, None, None, None)
+    cog.model.search = AsyncMock(side_effect=search.SearchError("offline search failure"))
+    ctx = SimpleNamespace(user=requester(), defer=AsyncMock(), respond=AsyncMock())
+
+    await cog.search_command(ctx, "What changed?", 2, 2, False, "compact", "gpt-6-luna")
+
+    cog.model.search.assert_awaited_once()
+    assert "offline search failure" in ctx.respond.await_args.kwargs["embed"].description
 
 
 @pytest.mark.asyncio

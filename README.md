@@ -110,7 +110,7 @@ Install the extras you use and configure their keys. Missing configured dependen
 | Feature | Install | Configuration |
 | --- | --- | --- |
 | Document Q&A / indexes | `pip install '.[index]'` | `ENABLE_INDEXING=true` and OpenAI access |
-| Internet chat / Google search | `pip install '.[search]'` | OpenAI access for chat; Google keys only for `provider: google` or `/internet search` |
+| Internet chat / search | `pip install '.[search]'` | OpenAI access for default chat; Google key for `provider: google` and default `/internet search`, or a dedicated key for a configured search endpoint |
 | Pinecone memory | `pip install '.[pinecone]'` | `PINECONE_TOKEN`, `PINECONE_REGION` (default `us-east-1`) |
 | Qdrant memory | `pip install '.[qdrant]'` | `QDRANT_PATH` for persistent local storage, or `QDRANT_URL` and optional `QDRANT_API_KEY` |
 | E2B code execution | `pip install '.[code]'` | `E2B_API_KEY` |
@@ -120,7 +120,9 @@ Install the extras you use and configure their keys. Missing configured dependen
 
 Configure either Qdrant or Pinecone memory, never both. Leave both unset to keep local conversation summaries. See the [memory guide](detailed_guides/PERMANENT-MEMORY.md) for collection and migration details.
 
-`/internet chat` defaults to **OpenAI web search** using your existing OpenAI key, with clickable citations, conversation memory, and optional page crawling. The search integration loads automatically when its dependencies are installed; Google credentials are not required for OpenAI chat. The `provider: google` choice and `/internet search` appear only when both `GOOGLE_SEARCH_API_KEY` and `GOOGLE_SEARCH_ENGINE_ID` are configured. `search_scope` caps OpenAI web tool calls per model response or Google result links per search; it does not guarantee a number of sources. OpenAI hosted-search fees are separate from model token usage. `/web` remains available without optional dependencies.
+`/internet chat` defaults to **OpenAI web search** using your existing OpenAI key, with clickable citations, conversation memory, and optional page crawling. The search integration loads automatically when its dependencies are installed; Google credentials are not required for OpenAI chat. The `provider: google` choice requires `GOOGLE_SEARCH_API_KEY` and `GOOGLE_SEARCH_ENGINE_ID`. `/internet search` requires the engine ID and either the Google key for the default endpoint or `GOOGLE_SEARCH_CUSTOM_API_KEY` for a configured endpoint. `search_scope` caps OpenAI web tool calls per model response or result links per search; it does not guarantee a number of sources. OpenAI hosted-search fees are separate from model token usage. `/web` remains available without optional dependencies.
+
+Only the bot administrator can set `GOOGLE_SEARCH_BASE_URL`; leave it unset or empty to use Google with `GOOGLE_SEARCH_API_KEY`. For `/internet search` with a compatible custom service, set a trusted HTTPS URL and a dedicated `GOOGLE_SEARCH_CUSTOM_API_KEY`. That host receives the key, engine ID (`cx`), and user's query (`q`), and its returned links may be fetched by the bot; search endpoint redirects are refused. `/internet chat provider:google` and `/code` still use Google and the Google key. Google says the [Custom Search JSON API ends January 1, 2027](https://developers.google.com/custom-search/v1/overview); it does not endorse a drop-in replacement.
 
 `/setup` is registered only when `USER_INPUT_API_KEYS=true`. Individual users do not need to save a key before their OpenAI commands appear. After changing integration settings or installed dependencies, restart the bot: startup reloads configuration and synchronizes the available commands in `ALLOWED_GUILDS`, removing previously registered commands that are now unavailable.
 

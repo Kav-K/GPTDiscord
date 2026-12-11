@@ -1,3 +1,5 @@
+import pytest
+
 from services.environment_service import EnvService
 
 
@@ -28,6 +30,60 @@ def test_openai_configuration(monkeypatch):
     assert not EnvService.get_indexing_enabled()
     monkeypatch.setenv("ENABLE_INDEXING", "TRUE")
     assert EnvService.get_indexing_enabled()
+
+
+def test_google_search_base_url(monkeypatch):
+    monkeypatch.delenv("GOOGLE_SEARCH_BASE_URL", raising=False)
+    assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "")
+    assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "  ")
+    assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://www.googleapis.com/customsearch/v1/")
+    assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/customsearch/v1/")
+    assert EnvService.get_google_search_base_url() == "https://search.example.test/customsearch/v1/"
+
+
+@pytest.mark.parametrize("url", [
+    "http://search.example.test/v1",
+    "search.example.test/v1",
+    "https://user:password@search.example.test/v1",
+    "https://search.example.test/v1?key=secret",
+    "https://search.example.test/v1#fragment",
+    " https://search.example.test/v1",
+    "https://search.example.test/v1\n",
+    "https://search.example.test\\@other.example/v1",
+    "https://search.example.test:invalid/v1",
+])
+def test_google_search_base_url_rejects_unsafe_or_malformed_values(monkeypatch, url):
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", url)
+    with pytest.raises(ValueError, match="GOOGLE_SEARCH_BASE_URL"):
+        EnvService.get_google_search_base_url()
+
+
+def test_google_search_request_uses_matching_credential(monkeypatch):
+    monkeypatch.setenv("GOOGLE_SEARCH_API_KEY", "original-google-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "dedicated-endpoint-key")
+    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+    monkeypatch.delenv("GOOGLE_SEARCH_BASE_URL", raising=False)
+    assert EnvService.get_google_search_request_config() == (
+        "https://www.googleapis.com/customsearch/v1", "original-google-key"
+    )
+    assert EnvService.google_search_available()
+
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://www.googleapis.com/customsearch/v1/")
+    assert EnvService.get_google_search_request_config() == (
+        "https://www.googleapis.com/customsearch/v1", "original-google-key"
+    )
+
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
+    assert EnvService.get_google_search_request_config() == (
+        "https://search.example.test/v1", "dedicated-endpoint-key"
+    )
+    monkeypatch.delenv("GOOGLE_SEARCH_CUSTOM_API_KEY")
+    assert EnvService.get_google_search_request_config()[1] is None
+    assert not EnvService.google_search_available()
 
 
 def test_discord_proxy_respects_configured_egress_and_no_proxy(monkeypatch):
