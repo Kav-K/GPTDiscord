@@ -27,6 +27,9 @@ RETIRED_TEXT_MODELS = frozenset({
     "o4-mini-deep-research", "o4-mini-deep-research-2025-06-26",
 })
 
+# Still requestable until December 11, 2026, but no longer suitable as defaults.
+RETIRING_TEXT_MODELS = frozenset({"gpt-5", "gpt-5-mini", "gpt-5-nano", "o3"})
+
 
 def validate_text_model(model):
     """Reject known shutdowns without restricting current or custom deployments."""

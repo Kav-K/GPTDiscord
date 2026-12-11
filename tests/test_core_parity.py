@@ -629,11 +629,14 @@ async def test_worker_search_tree_summary_preserves_complete_multi_chunk_respons
     from llama_index.core.embeddings import MockEmbedding
     from llama_index.core.llms import MockLLM
     from llama_index.core.base.llms.types import LLMMetadata
+    from llama_index.core.utils import globals_helper
+    from nltk.tokenize import PunktSentenceTokenizer
     from services.indexing_service import IndexContext
     import llama_index.core
 
     module = importlib.import_module("models.search_model")
     monkeypatch.setattr(llama_index.core, "global_tokenizer", lambda text: text.split())
+    monkeypatch.setattr(globals_helper, "_punkt_tokenizer", PunktSentenceTokenizer())
     summaries = []
 
     class SyncSummaryLLM(MockLLM):

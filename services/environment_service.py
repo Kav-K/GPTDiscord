@@ -8,6 +8,7 @@ from urllib.request import getproxies, proxy_bypass
 
 from dotenv import load_dotenv
 from sqlitedict import SqliteDict
+from utils.model_validation import RETIRED_TEXT_MODELS, RETIRING_TEXT_MODELS
 
 
 def app_root_path():
@@ -505,7 +506,10 @@ class EnvService:
 
     @staticmethod
     def get_openai_model():
-        return os.getenv("OPENAI_MODEL")
+        model = os.getenv("OPENAI_MODEL")
+        if model in RETIRED_TEXT_MODELS or model in RETIRING_TEXT_MODELS:
+            return None
+        return model
 
     @staticmethod
     def get_openai_image_model():
