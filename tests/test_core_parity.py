@@ -218,12 +218,12 @@ async def test_google_search_uses_configured_base_url(search, monkeypatch):
     selected, _ = await model.get_links("query", 2)
 
     assert selected == ["https://example.invalid/1"]
-    assert [call[0] for call in calls] == ["https://search.example.test/customsearch/v1"]
+    assert [call[0] for call in calls] == ["https://search.example.test/customsearch/v1/"]
     assert calls[0][1]["params"] == {
         "key": "dedicated-endpoint-key", "cx": "offline-engine", "q": "query", "start": 1,
     }
     assert calls[0][1]["allow_redirects"] is False
-    assert proxied == ["https://search.example.test/customsearch/v1"]
+    assert proxied == ["https://search.example.test/customsearch/v1/"]
 
 
 @pytest.mark.asyncio

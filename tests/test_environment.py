@@ -39,8 +39,10 @@ def test_google_search_base_url(monkeypatch):
     assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
     monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "  ")
     assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://www.googleapis.com/customsearch/v1/")
+    assert EnvService.get_google_search_base_url() == "https://www.googleapis.com/customsearch/v1"
     monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/customsearch/v1/")
-    assert EnvService.get_google_search_base_url() == "https://search.example.test/customsearch/v1"
+    assert EnvService.get_google_search_base_url() == "https://search.example.test/customsearch/v1/"
 
 
 @pytest.mark.parametrize("url", [
@@ -69,6 +71,11 @@ def test_google_search_request_uses_matching_credential(monkeypatch):
         "https://www.googleapis.com/customsearch/v1", "original-google-key"
     )
     assert EnvService.google_search_available()
+
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://www.googleapis.com/customsearch/v1/")
+    assert EnvService.get_google_search_request_config() == (
+        "https://www.googleapis.com/customsearch/v1", "original-google-key"
+    )
 
     monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
     assert EnvService.get_google_search_request_config() == (

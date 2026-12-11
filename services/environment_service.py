@@ -595,7 +595,9 @@ class EnvService:
             parsed.port  # Reject malformed or out-of-range ports.
         except ValueError as exc:
             raise ValueError(error) from exc
-        return url.rstrip("/")
+        if url.rstrip("/") == EnvService.GOOGLE_SEARCH_DEFAULT_URL:
+            return EnvService.GOOGLE_SEARCH_DEFAULT_URL
+        return url
 
     @staticmethod
     def get_google_search_request_config():
