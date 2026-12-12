@@ -67,6 +67,7 @@ index = [
   "youtube-transcript-api>=1.2,<2",
 ]
 search = ["gpt3discord[index]"]
+webrouter-search = ["gpt3discord[search]", "webrouter>=0.17,<1"]
 code = [
   "e2b-code-interpreter>=2.11,<3",
   "google-api-python-client>=2.201,<3",

@@ -80,7 +80,7 @@ class Commands(discord.Cog, name="Commands"):
             unavailable_commands.update({"translate", "languages", "translate_action"})
         if not EnvService.get_user_input_api_keys():
             unavailable_commands.add("setup")
-        search_available = EnvService.google_search_available()
+        search_available = EnvService.internet_search_available()
         google_available = bool(
             EnvService.get_google_search_api_key()
             and EnvService.get_google_search_engine_id()
@@ -1396,7 +1396,7 @@ class Commands(discord.Cog, name="Commands"):
     @add_to_group("internet")
     @discord.slash_command(
         name="search",
-        description="Search google alongside GPT for something",
+        description="Search the web and answer with GPT",
         guild_ids=ALLOWED_GUILDS,
         checks=[Check.check_search_roles()],
     )

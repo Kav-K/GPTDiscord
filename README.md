@@ -111,18 +111,21 @@ Install the extras you use and configure their keys. Missing configured dependen
 | --- | --- | --- |
 | Document Q&A / indexes | `pip install '.[index]'` | `ENABLE_INDEXING=true` and OpenAI access |
 | Internet chat / search | `pip install '.[search]'` | OpenAI access for default chat; Google key for `provider: google` and default `/internet search`, or a dedicated key for a configured search endpoint |
+| WebRouter link lookup | `pip install '.[webrouter-search]'` | `ENABLE_WEBROUTER_SEARCH=true` |
 | Pinecone memory | `pip install '.[pinecone]'` | `PINECONE_TOKEN`, `PINECONE_REGION` (default `us-east-1`) |
 | Qdrant memory | `pip install '.[qdrant]'` | `QDRANT_PATH` for persistent local storage, or `QDRANT_URL` and optional `QDRANT_API_KEY` |
 | E2B code execution | `pip install '.[code]'` | `E2B_API_KEY` |
 | DeepL translation | Included in the base install | `DEEPL_TOKEN` |
 | Replicate fallback vision | `pip install '.[replicate]'` | `REPLICATE_API_KEY` |
-| All integrations | `pip install '.[full]'` | Only configure the integrations you intend to enable |
+| All integrations | `pip install '.[full,webrouter-search]'` | Only configure the integrations you intend to enable |
 
 Configure either Qdrant or Pinecone memory, never both. Leave both unset to keep local conversation summaries. See the [memory guide](detailed_guides/PERMANENT-MEMORY.md) for collection and migration details.
 
-`/internet chat` defaults to **OpenAI web search** using your existing OpenAI key, with clickable citations, conversation memory, and optional page crawling. The search integration loads automatically when its dependencies are installed; Google credentials are not required for OpenAI chat. The `provider: google` choice requires `GOOGLE_SEARCH_API_KEY` and `GOOGLE_SEARCH_ENGINE_ID`. `/internet search` requires the engine ID and either the Google key for the default endpoint or `GOOGLE_SEARCH_CUSTOM_API_KEY` for a configured endpoint. `search_scope` caps OpenAI web tool calls per model response or result links per search; it does not guarantee a number of sources. OpenAI hosted-search fees are separate from model token usage. `/web` remains available without optional dependencies.
+`/internet chat` defaults to **OpenAI web search** using your existing OpenAI key, with clickable citations, conversation memory, and optional page crawling. The search integration loads automatically when its dependencies are installed; Google credentials are not required for OpenAI chat. The `provider: google` choice requires `GOOGLE_SEARCH_API_KEY` and `GOOGLE_SEARCH_ENGINE_ID`. By default, `/internet search` requires the engine ID and either the Google key for the default endpoint or `GOOGLE_SEARCH_CUSTOM_API_KEY` for a configured endpoint. `search_scope` caps OpenAI web tool calls per model response or result links per search; it does not guarantee a number of sources. OpenAI hosted-search fees are separate from model token usage. `/web` remains available without optional dependencies.
 
 Only the bot administrator can set `GOOGLE_SEARCH_BASE_URL`; leave it unset or empty to use Google with `GOOGLE_SEARCH_API_KEY`. For `/internet search` with a compatible custom service, set a trusted HTTPS URL and a dedicated `GOOGLE_SEARCH_CUSTOM_API_KEY`. That host receives the key, engine ID (`cx`), and user's query (`q`), and its returned links may be fetched by the bot; search endpoint redirects are refused. `/internet chat provider:google` and `/code` still use Google and the Google key. Google says the [Custom Search JSON API ends January 1, 2027](https://developers.google.com/custom-search/v1/overview); it does not endorse a drop-in replacement.
+
+To use WebRouter for `/internet search` link lookup, install the `webrouter-search` extra, set `ENABLE_WEBROUTER_SEARCH=true`, and restart. This sends the refined query to WebRouter's keyless search providers without a Google key, search engine ID, or WebRouter provider keys from the environment. GPTDiscord still fetches result pages and uses your existing model configuration to refine, index, and answer the query. Turn off the setting to use the configured Google-compatible endpoint again.
 
 `/setup` is registered only when `USER_INPUT_API_KEYS=true`. Individual users do not need to save a key before their OpenAI commands appear. After changing integration settings or installed dependencies, restart the bot: startup reloads configuration and synchronizes the available commands in `ALLOWED_GUILDS`, removing previously registered commands that are now unavailable.
 
