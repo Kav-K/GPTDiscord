@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import traceback
 from pathlib import Path
@@ -567,6 +568,26 @@ class EnvService:
             return google_search_engine_id
         except Exception:
             return None
+
+    YOUTUBE_TRANSCRIPT_FALLBACK_DEFAULT_ACTOR = "stonebridgeapi/youtube-transcript-api"
+
+    @staticmethod
+    def get_youtube_transcript_fallback_token():
+        token = os.getenv("YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN", "").strip()
+        return token or None
+
+    @staticmethod
+    def get_youtube_transcript_fallback_actor():
+        """Apify Actor ID in the username~actor-name form used in API paths."""
+        actor = os.getenv("YOUTUBE_TRANSCRIPT_FALLBACK_ACTOR", "").strip()
+        if not actor:
+            actor = EnvService.YOUTUBE_TRANSCRIPT_FALLBACK_DEFAULT_ACTOR
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:[/~][A-Za-z0-9][A-Za-z0-9_.-]*)?", actor):
+            raise ValueError(
+                "YOUTUBE_TRANSCRIPT_FALLBACK_ACTOR must be an Apify Actor ID such as "
+                "username/actor-name."
+            )
+        return actor.replace("/", "~")
 
     GOOGLE_SEARCH_DEFAULT_URL = "https://www.googleapis.com/customsearch/v1"
 

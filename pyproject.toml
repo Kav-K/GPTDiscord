@@ -78,7 +78,9 @@ code = [
 pinecone = ["pinecone>=10,<11"]
 qdrant = ["qdrant-client>=1.19,<2"]
 replicate = ["replicate>=1.0.7,<2"]
-full = ["gpt3discord[code,index,pinecone,qdrant,replicate]"]
+# Fetches YouTube transcripts through an Apify Actor when YouTube blocks the bot's IP.
+youtube-fallback = ["stonebridgeapi>=0.3,<1"]
+full = ["gpt3discord[code,index,pinecone,qdrant,replicate,youtube-fallback]"]
 dev = [
   "build>=1.6,<2",
   "packaging>=24",
