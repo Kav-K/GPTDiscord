@@ -95,13 +95,19 @@ async def test_google_registration_keeps_openai_chat_and_its_bound_handler(
 
 
 @pytest.mark.asyncio
-async def test_custom_search_registers_without_google_chat_key(commands_module, monkeypatch):
+@pytest.mark.parametrize("webrouter", [False, True])
+async def test_search_registers_without_google_chat_key(commands_module, monkeypatch, webrouter):
     import discord
     from pycord.multicog import Bot
 
-    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
-    monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "offline-custom-key")
-    monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
+    if webrouter:
+        monkeypatch.setenv("ENABLE_WEBROUTER_SEARCH", "true")
+        monkeypatch.delenv("GOOGLE_SEARCH_ENGINE_ID", raising=False)
+        monkeypatch.delenv("GOOGLE_SEARCH_CUSTOM_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "https://search.example.test/v1")
+        monkeypatch.setenv("GOOGLE_SEARCH_CUSTOM_API_KEY", "offline-custom-key")
+        monkeypatch.setenv("GOOGLE_SEARCH_ENGINE_ID", "offline-engine")
     monkeypatch.delenv("GOOGLE_SEARCH_API_KEY", raising=False)
     bot = Bot(intents=discord.Intents.none())
     try:

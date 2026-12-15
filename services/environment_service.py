@@ -615,6 +615,14 @@ class EnvService:
         return bool(key and EnvService.get_google_search_engine_id())
 
     @staticmethod
+    def webrouter_search_enabled():
+        return os.getenv("ENABLE_WEBROUTER_SEARCH", "false").strip().lower() == "true"
+
+    @staticmethod
+    def internet_search_available():
+        return EnvService.webrouter_search_enabled() or EnvService.google_search_available()
+
+    @staticmethod
     def get_pinecone_region():
         try:
             pinecone_region = os.getenv("PINECONE_REGION", "us-east-1")

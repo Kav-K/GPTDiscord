@@ -514,7 +514,7 @@ class SearchService(discord.Cog, name="SearchService"):
             if await Moderation.simple_moderate_and_respond(query, ctx):
                 return
 
-        if not EnvService.google_search_available():
+        if not EnvService.internet_search_available():
             await ctx.respond(
                 embed=EmbedStatics.get_search_failure_embed(
                     str("The search service is not enabled on this server.")
@@ -563,9 +563,9 @@ class SearchService(discord.Cog, name="SearchService"):
                 from_followup.original_link,
                 from_followup.followup_question,
             )
-            query_response_message = f"**Question:**\n\n`{followup_question}`\n\n**Google Search Query**\n\n`{refined_text.strip()}`\n\n**Final Answer:**\n\n{response.response.strip()}\n\n**Sources:**\n{urls}"
+            query_response_message = f"**Question:**\n\n`{followup_question}`\n\n**Search Query**\n\n`{refined_text.strip()}`\n\n**Final Answer:**\n\n{response.response.strip()}\n\n**Sources:**\n{urls}"
         else:
-            query_response_message = f"**Question:**\n\n`{query.strip()}`\n\n**Google Search Query**\n\n`{refined_text.strip()}`\n\n**Final Answer:**\n\n{response.response.strip()}\n\n**Sources:**\n{urls}"
+            query_response_message = f"**Question:**\n\n`{query.strip()}`\n\n**Search Query**\n\n`{refined_text.strip()}`\n\n**Final Answer:**\n\n{response.response.strip()}\n\n**Sources:**\n{urls}"
         query_response_message = query_response_message.replace(
             "<|endofstatement|>", ""
         )

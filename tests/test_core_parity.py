@@ -26,6 +26,7 @@ def search(monkeypatch, tmp_path):
     pytest.importorskip("llama_index.core")
     pytest.importorskip("langchain_classic")
     pytest.importorskip("langchain_openai")
+    monkeypatch.setenv("ALLOWED_GUILDS", "123456789012345678")
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("SHARE_DIR", str(tmp_path))
     module = importlib.import_module("cogs.search_service_cog")
@@ -119,6 +120,61 @@ async def test_search_followup_works_without_message_on_modal_submission(search)
     assert kwargs["from_followup"].original_link == interaction.message.jump_url
     assert kwargs["model"] == "gpt-6-luna"
     modal.stop()
+
+
+@pytest.mark.asyncio
+async def test_webrouter_lookup_returns_ranked_links_without_google_config(search, monkeypatch):
+    web_router = pytest.importorskip("web_router")
+    monkeypatch.setenv("ENABLE_WEBROUTER_SEARCH", "true")
+    monkeypatch.delenv("GOOGLE_SEARCH_ENGINE_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_SEARCH_API_KEY", raising=False)
+    monkeypatch.setenv("GOOGLE_SEARCH_BASE_URL", "unused")  # Never read in WebRouter mode.
+    urls = ["https://example.test/first", "https://example.test/second"]
+    response = web_router.SearchResponse(provider="parallel-mcp", query="query", results=[
+        web_router.SearchResult(url=url)
+        for url in [urls[0], "file:///tmp/example", urls[0], urls[1]]
+    ])
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.search.return_value = response
+    factory = Mock(return_value=client)
+    monkeypatch.setattr(web_router, "AsyncWebRouter", factory)
+
+    model = search.Search(None, None)
+    assert await model.get_links("query", 1) == (urls[:1], urls)
+    factory.assert_called_once_with(use_environment=False)
+    client.search.assert_awaited_once_with("query", max_results=20, timeout=30, data_apis=False)
+    client.__aexit__.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("empty", [True, False])
+async def test_webrouter_lookup_failure_is_safe_in_internet_search(search, monkeypatch, empty):
+    web_router = pytest.importorskip("web_router")
+    monkeypatch.setenv("ENABLE_WEBROUTER_SEARCH", "true")
+    monkeypatch.delenv("GOOGLE_SEARCH_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_SEARCH_ENGINE_ID", raising=False)
+    model_module = importlib.import_module("models.search_model")
+    monkeypatch.setattr(model_module, "create_index_context", Mock())
+    monkeypatch.setattr(model_module, "create_chat_llm", Mock(return_value=SimpleNamespace(
+        ainvoke=AsyncMock(return_value=SimpleNamespace(content="query")),
+    )))
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.search.return_value = web_router.SearchResponse(provider="parallel-mcp", query="query")
+    if not empty:
+        client.search.side_effect = web_router.WebRouterError("private provider details")
+    monkeypatch.setattr(web_router, "AsyncWebRouter", Mock(return_value=client))
+    cog = search.SearchService(None, None, None, None, None)
+    ctx = SimpleNamespace(user=requester(), defer=AsyncMock(), respond=AsyncMock())
+
+    await cog.search_command(ctx, "query", 2, 2, False, "compact", "gpt-6-luna")
+
+    message = ctx.respond.await_args.kwargs["embed"].description
+    assert ("No search results" if empty else "WebRouter search failed") in message
+    assert "private provider details" not in message
+    assert ctx.respond.await_args.kwargs["ephemeral"]
+    client.search.assert_awaited_once()
 
 
 @pytest.mark.asyncio

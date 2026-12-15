@@ -2,6 +2,7 @@ import asyncio
 import re
 
 import traceback
+from urllib.parse import urlsplit
 from datetime import datetime, date
 from pathlib import Path
 
@@ -74,7 +75,7 @@ class Search:
     def build_search_started_embed(self):
         embed = discord.Embed(
             title="Searching the web...",
-            description="Refining google search query...",
+            description="Refining search query...",
             color=discord.Color.blurple(),
         )
         embed.set_thumbnail(url="https://i.imgur.com/txHhNzL.png")
@@ -85,7 +86,7 @@ class Search:
             title="Searching the web...",
             description="Refined query:\n"
             + f"`{refined_query}`"
-            + "\nRetrieving links from google...",
+            + "\nRetrieving search links...",
             color=discord.Color.blurple(),
         )
         embed.set_thumbnail(url="https://i.imgur.com/txHhNzL.png")
@@ -152,7 +153,10 @@ class Search:
         return await read_pdf_documents(url)
 
     async def get_links(self, query, search_scope=2):
-        """Search the configured Custom Search JSON compatible endpoint."""
+        """Return the selected search links and the full ranked list."""
+        if EnvService.webrouter_search_enabled():
+            return await self._get_webrouter_links(query, search_scope)
+
         url, api_key = EnvService.get_google_search_request_config()
         if not api_key or not self.google_search_engine_id:
             raise SearchError("Search needs an API key and GOOGLE_SEARCH_ENGINE_ID.")
@@ -180,6 +184,29 @@ class Search:
                 links.extend(item["link"] for item in data.get("items", []))
                 if not data.get("queries", {}).get("nextPage"):
                     break
+        return links[:search_scope], links
+
+    async def _get_webrouter_links(self, query, search_scope):
+        from web_router import AsyncWebRouter, WebRouterError
+
+        # Request spare results for the existing unreadable-page fallback.
+        try:
+            async with AsyncWebRouter(use_environment=False) as router:
+                response = await router.search(
+                    query, max_results=20, timeout=30, data_apis=False
+                )
+        except WebRouterError:
+            raise SearchError("WebRouter search failed. Try again in a moment.") from None
+
+        links = []
+        for result in response.results:
+            try:
+                url = urlsplit(result.url)
+                if url.scheme in {"http", "https"} and url.hostname and url.username is None:
+                    links.append(result.url)
+            except ValueError:
+                continue
+        links = list(dict.fromkeys(links))
         return links[:search_scope], links
 
     async def try_edit(self, message, embed):
@@ -223,7 +250,7 @@ class Search:
         try:
             llm = create_chat_llm(model, api_key=key, max_tokens=256)
             prompt = (
-                "Rewrite the question as a concise Google search query. Include the current date "
+                "Rewrite the question as a concise web search query. Include the current date "
                 "only if the question asks about recent events. Return only the search query. "
                 f"Today is {datetime.now().date()}. Question: {query}"
             )
@@ -240,7 +267,7 @@ class Search:
             refined_query, search_scope=search_scope
         )
         if not all_links:
-            raise SearchError("Google returned no search results for this question.")
+            raise SearchError("No search results were found for this question.")
         if ctx:
             await self.try_edit(
                 in_progress_message,

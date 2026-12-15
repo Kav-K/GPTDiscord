@@ -182,9 +182,14 @@ async def main():
 
         bot.add_cog(TranslationService(bot, TranslationModel()))
 
+    search_extra = "search"
+    if EnvService.webrouter_search_enabled():
+        search_extra = "webrouter-search"
+        load_optional_service("web_router", "AsyncWebRouter", search_extra)
+
     SearchService = load_optional_service(
-        "cogs.search_service_cog", "SearchService", "search",
-        required=EnvService.google_search_available(),
+        "cogs.search_service_cog", "SearchService", search_extra,
+        required=EnvService.internet_search_available(),
     )
     if SearchService is not None:
         bot.add_cog(

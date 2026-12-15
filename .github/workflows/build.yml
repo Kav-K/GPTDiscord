@@ -95,7 +95,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: python -m pip install --upgrade pip ".[dev,full]"
+      - run: python -m pip install --upgrade pip ".[dev,full,webrouter-search]"
       - run: python -m pip check
       - name: Import optional integration modules without contacting providers
         env:
