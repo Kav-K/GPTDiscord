@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib
+import importlib.util
 import logging
 import os
 import signal
@@ -31,6 +32,18 @@ def load_optional_service(module_name, class_name, extra, *, required=True):
             f"Cannot load {class_name}. Install its dependencies with "
             f"pip install 'gpt3discord[{extra}]' and check the integration configuration."
         ) from exc
+
+
+def check_youtube_transcript_fallback():
+    """Fail before connecting when the YouTube transcript fallback cannot run."""
+    if not EnvService.get_youtube_transcript_fallback_token():
+        return
+    EnvService.get_youtube_transcript_fallback_actor()
+    if importlib.util.find_spec("stonebridgeapi") is None:
+        raise RuntimeError(
+            "YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN is set. Install its dependency with "
+            "pip install 'gpt3discord[youtube-fallback]'."
+        )
 
 
 def load_conversation_memory():
@@ -67,6 +80,7 @@ async def main():
         raise ValueError("Set OPENAI_API_KEY (or the legacy OPENAI_TOKEN).")
     EnvService.get_allowed_guilds()
     get_access_role_ids()  # Validate restrictions before opening state or connecting.
+    check_youtube_transcript_fallback()
     data_path = EnvService.environment_path_with_fallback("DATA_DIR")
     data_path.mkdir(parents=True, exist_ok=True)
     (EnvService.save_path() / "pickles").mkdir(parents=True, exist_ok=True)

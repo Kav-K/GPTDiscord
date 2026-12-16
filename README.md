@@ -95,6 +95,7 @@ Install the extras you use and configure their keys. Missing configured dependen
 | E2B code execution | `pip install '.[code]'` | `E2B_API_KEY` |
 | DeepL translation | Included in the base install | `DEEPL_TOKEN` |
 | Replicate fallback vision | `pip install '.[replicate]'` | `REPLICATE_API_KEY` |
+| YouTube transcripts when YouTube blocks the bot's IP | `pip install '.[index,youtube-fallback]'` | `YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN` (Apify API token), optional `YOUTUBE_TRANSCRIPT_FALLBACK_ACTOR` |
 | All integrations | `pip install '.[full]'` | Only configure the integrations you intend to enable |
 
 Configure either Qdrant or Pinecone memory, never both. Leave both unset to keep local conversation summaries. See the [memory guide](detailed_guides/PERMANENT-MEMORY.md) for collection and migration details.
@@ -108,6 +109,8 @@ Only the bot administrator can set `GOOGLE_SEARCH_BASE_URL`; leave it unset or e
 When `USER_INPUT_API_KEYS=true`, optional index/search/code sessions accept messages from their creator only, so other thread participants cannot spend that person's API credits. Changing or deleting the saved key blocks further work in an existing session; end it and start a new one with the current key.
 
 The index extra includes GitHub and YouTube readers. GitHub repositories use `GITHUB_TOKEN` and their default branch. YouTube videos need an accessible English transcript. Public Google Docs links use text export; upload an exported document for private Docs. Uploaded images use native vision, while supported audio/video uploads use speech transcription before indexing. These media operations incur OpenAI charges; video frames are not indexed. Legacy Office files, SVG, and PSD require conversion first.
+
+YouTube refuses transcript requests from many cloud and data-center IP addresses. When that happens, indexing a YouTube link reports that YouTube blocked the request instead of saying the video has no transcript. To fetch those transcripts anyway, install the `youtube-fallback` extra and set `YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN` to an [Apify API token](https://console.apify.com/settings/integrations). The bot still asks YouTube first; only a blocked request is retried through the Apify Actor named by `YOUTUBE_TRANSCRIPT_FALLBACK_ACTOR` (default [`stonebridgeapi/youtube-transcript-api`](https://apify.com/stonebridgeapi/youtube-transcript-api), $0.002 per transcript, no charge when a video has no transcript; Apify's free plan includes $5 of usage a month). That Actor receives the video ID. Another Actor works if it accepts the same input (`videos`, `language`, `fallbackToDefault`, `outputFormat`) and returns items with `status` and `segments`. Videos without an English transcript are never retried.
 
 `/index add` selects the saved document for `/index query` and your next `/index chat`. Use `/index chat user_index:<name>` or `/index load` to choose another saved index. After a restart, chat defaults to your most recently saved index. The opening message identifies the connected source. Adding or loading documents inside your own chat connects them to that chat while preserving its existing documents and history. Empty chats ask you to connect a document before answering. PDF links must contain extractable text and be 25 MiB or smaller; scanned pages need OCR first.
 

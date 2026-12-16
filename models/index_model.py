@@ -72,6 +72,12 @@ from utils.safe_ctx_respond import safe_ctx_respond
 from utils.api_errors import openai_error_message
 
 SHORT_TO_LONG_CACHE = {}
+YOUTUBE_NO_TRANSCRIPT = "The YouTube transcript is unavailable. The video must have an accessible English transcript."
+YOUTUBE_BLOCKED = (
+    "YouTube blocked the transcript request from this bot's server, as it does for many "
+    "cloud and data-center IP addresses, so this does not mean the video has no transcript. "
+    "Ask the bot administrator to configure YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN."
+)
 MAX_DEEP_COMPOSE_PRICE = EnvService.get_max_deep_compose_price()
 
 
@@ -854,7 +860,7 @@ class Index_handler:
 
     def index_youtube_transcript(self, link, service_context):
         try:
-            from youtube_transcript_api import YouTubeTranscriptApi
+            from youtube_transcript_api import RequestBlocked, YouTubeTranscriptApi
         except ImportError as exc:
             raise ValueError("YouTube indexing requires youtube-transcript-api.") from exc
         canonical_link = self.youtube_link(link)
@@ -868,14 +874,58 @@ class Index_handler:
         try:
             with TranscriptSession() as session:
                 transcript = YouTubeTranscriptApi(http_client=session).fetch(video_id)
+            text = "\n".join(chunk.text for chunk in transcript)
+        except RequestBlocked as exc:  # includes IpBlocked
+            text = self.youtube_transcript_fallback(video_id, exc)
         except Exception as exc:
-            raise ValueError("The YouTube transcript is unavailable. The video must have an accessible English transcript.") from exc
-        text = "\n".join(chunk.text for chunk in transcript)
+            raise ValueError(YOUTUBE_NO_TRANSCRIPT) from exc
         if not text.strip():
             raise ValueError("The YouTube transcript contains no text.")
         documents = [Document(text=text, metadata={"URL": canonical_link, "video_id": video_id})]
 
         return index_documents(documents, service_context)
+
+    @staticmethod
+    def youtube_transcript_fallback(video_id, blocked):
+        """Fetch an English transcript through an Apify Actor after YouTube blocked this host."""
+        token = EnvService.get_youtube_transcript_fallback_token()
+        if not token:
+            raise ValueError(YOUTUBE_BLOCKED) from blocked
+        actor = EnvService.get_youtube_transcript_fallback_actor()
+        try:
+            from stonebridgeapi import AuthenticationError, Client, Transcript
+        except ImportError as exc:
+            raise ValueError(
+                "YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN is set, but its dependency is missing. "
+                "Ask the bot administrator to install `pip install '.[youtube-fallback]'`."
+            ) from exc
+        print(f"YouTube blocked the transcript request for {video_id}; using {actor}")
+        run_input = {
+            "videos": [video_id],
+            "language": "en",
+            "fallbackToDefault": False,
+            "outputFormat": "segments",
+            "includeMetadata": False,
+            "includeChapters": False,
+        }
+        try:
+            items = Client(token=token, timeout=120).call(actor, run_input)
+        except AuthenticationError as exc:
+            raise ValueError(
+                "The YouTube transcript fallback rejected YOUTUBE_TRANSCRIPT_FALLBACK_TOKEN."
+            ) from exc
+        except Exception as exc:
+            raise ValueError(f"The YouTube transcript fallback failed: {exc}") from exc
+        if not items:
+            raise ValueError("The YouTube transcript fallback returned no result.")
+        transcript = Transcript.from_item(items[0])
+        if transcript.status == "no_transcript":
+            raise ValueError(YOUTUBE_NO_TRANSCRIPT)
+        if not transcript.ok:
+            raise ValueError(
+                f"The YouTube transcript fallback could not read this video: {transcript.error}"
+            )
+        return "\n".join(segment.text for segment in transcript.segments) or transcript.text
 
     @staticmethod
     def youtube_link(link):
