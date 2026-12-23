@@ -1,8 +1,13 @@
+import re
+
 import discord
 
 from services.environment_service import EnvService
 
 BOT_NAME = EnvService.get_custom_bot_name()
+
+# A code fence, along with the language tag and newline that may follow an opening one
+CODE_FENCE = re.compile(r"```(?:([\w+#.-]{1,32})?\n)?")
 
 
 class EmbedStatics:
@@ -10,12 +15,54 @@ class EmbedStatics:
         pass
 
     @staticmethod
+    def split_text(text, limit):
+        """Split text into chunks of at most limit characters, preferably at newlines.
+        A code block that spans chunks is closed and reopened so each part still renders.
+        """
+        chunks = []
+        opener = ""  # The fence to reopen on the next chunk, empty outside a code block
+        while text:
+            room = limit - len(opener)
+            unclosed = bool(opener) != bool(text.count("```") % 2)
+            chunk = opener
+            if len(text) + (3 if unclosed else 0) <= room:
+                end = len(text)
+                opener = "```" if unclosed else ""
+            else:
+                end = room - 3  # Leave space to close an open code block
+                newline = text.rfind("\n", 0, end) + 1
+                if newline > end // 2:  # An earlier newline would leave a tiny chunk
+                    end = newline
+                for fence in CODE_FENCE.finditer(text):
+                    if opener:
+                        # Keep a closing fence that directly follows the cut
+                        close = fence.start() + 3
+                        if text[end : fence.start()].strip() or close > room:
+                            break
+                        end = max(end, close)
+                        opener = ""
+                    elif fence.start() >= end:
+                        break
+                    elif fence.end() >= end and fence.start() > 0:
+                        # Nothing of this block fits, so move it to the next chunk
+                        end = fence.start()
+                        break
+                    else:
+                        opener = f"```{fence[1] or ''}\n"
+            chunk += text[:end]
+            if opener:
+                chunk += "```"
+            chunks.append(chunk)
+            text = text[end:]
+
+        # Discord rejects blank messages
+        return [chunk for chunk in chunks if chunk.strip()] or chunks[:1]
+
+    @staticmethod
     def paginate_chat_embed(response_text):
         """Given a response text make embed pages and return a list of the pages."""
 
-        response_text = [
-            response_text[i : i + 3500] for i in range(0, len(response_text), 3500)
-        ]
+        response_text = EmbedStatics.split_text(response_text, 3500)
         pages = []
         first = False
         # Send each chunk as a message
