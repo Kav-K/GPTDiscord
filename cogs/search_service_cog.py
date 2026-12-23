@@ -123,10 +123,7 @@ class SearchService(discord.Cog, name="SearchService"):
     ):
         """Given a response text make embed pages and return a list of the pages."""
 
-        response_text = [
-            response_text[i : i + self.EMBED_CUTOFF]
-            for i in range(0, len(response_text), self.EMBED_CUTOFF)
-        ]
+        response_text = EmbedStatics.split_text(response_text, self.EMBED_CUTOFF)
         pages = []
         first = False
         # Send each chunk as a message

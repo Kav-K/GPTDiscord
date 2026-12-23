@@ -555,18 +555,15 @@ class GPT3ComCon(discord.Cog, name="GPT3ComCon"):
         """paginate a response to a text cutoff length and send it in chunks"""
         from_context = isinstance(ctx, discord.ApplicationContext)
 
-        response_text = [
-            response_text[i : i + self.TEXT_CUTOFF]
-            for i in range(0, len(response_text), self.TEXT_CUTOFF)
-        ]
+        response_text = EmbedStatics.split_text(response_text, self.TEXT_CUTOFF)
         # Send each chunk as a message
         first = False
         for chunk in response_text:
             if not first:
                 if from_context:
-                    await ctx.send_followup(chunk)
+                    response_message = await ctx.send_followup(chunk)
                 else:
-                    await ctx.reply(chunk)
+                    response_message = await ctx.reply(chunk)
                 first = True
             else:
                 if from_context:
@@ -578,10 +575,7 @@ class GPT3ComCon(discord.Cog, name="GPT3ComCon"):
     async def paginate_embed(self, response_text):
         """Given a response text make embed pages and return a list of the pages."""
 
-        response_text = [
-            response_text[i : i + self.EMBED_CUTOFF]
-            for i in range(0, len(response_text), self.EMBED_CUTOFF)
-        ]
+        response_text = EmbedStatics.split_text(response_text, self.EMBED_CUTOFF)
         pages = []
         first = False
         # Send each chunk as a message
